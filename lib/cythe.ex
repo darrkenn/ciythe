@@ -3,10 +3,16 @@ defmodule Cythe.System do
 
   def start(_type, _args) do
     IO.puts("Starting cythe")
+    config = Cythe.Properties.load_config()
 
-    children = [{Bandit, plug: Cythe.Web}]
+    IO.inspect(config)
+
+    children = [
+      {Bandit, plug: Cythe.Web, scheme: :http, port: Map.get(config, "port")},
+      {Cythe.Store, %{test: "hi"}}
+    ]
+
     opts = [strategy: :one_for_one, name: Cythe.Supervisor]
     Supervisor.start_link(children, opts)
   end
-
 end

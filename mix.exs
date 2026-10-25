@@ -20,7 +20,8 @@ defmodule Cythe.MixProject do
 
   defp deps do
     [
-      {:bandit, "~> 1.8"}
+      {:bandit, "~> 1.8"},
+      {:jason, "~> 1.4"}
     ]
   end
 end
