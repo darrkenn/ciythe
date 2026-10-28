@@ -19,12 +19,35 @@ defmodule Cythe.Properties do
             validate_config(config)
 
           {:error, _} ->
-            IO.puts("Invalid json:\n#{contents}")
+            IO.puts("cythe: invalid json:\n#{contents}")
             @default_config
         end
 
       {:error, _} ->
         @default_config
+    end
+  end
+
+  @spec load_repos() :: list()
+  def load_repos() do
+    case File.read("/var/cythe/repos.json") do
+      {:ok, contents} ->
+        if String.length(contents) == 0 do
+          IO.puts("cythe: /var/cythe/repos.json is empty")
+          []
+        else
+          case Jason.decode(contents) do
+            {:ok, repos} ->
+              repos
+
+            {:error, _} ->
+              IO.puts("cythe: invalid json:\n#{contents}")
+              []
+          end
+        end
+
+      {:error, _} ->
+        []
     end
   end
 
