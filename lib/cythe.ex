@@ -5,6 +5,7 @@ defmodule Cythe.System do
     IO.puts("Starting cythe")
     config = Cythe.Properties.load_config()
     repos = Cythe.Properties.load_repos()
+    IO.inspect(repos)
 
     children = [
       {Bandit, plug: Cythe.Web, scheme: :http, port: Map.get(config, "port")},

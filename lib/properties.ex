@@ -34,21 +34,43 @@ defmodule Cythe.Properties do
       {:ok, contents} ->
         if String.length(contents) == 0 do
           IO.puts("cythe: /var/cythe/repos.json is empty")
-          []
+          exit(1)
         else
           case Jason.decode(contents) do
             {:ok, repos} ->
+              validate_repos(repos)
               repos
 
             {:error, _} ->
               IO.puts("cythe: invalid json:\n#{contents}")
-              []
+              exit(1)
           end
         end
 
       {:error, _} ->
         []
     end
+  end
+
+  @spec validate_repos(list()) :: {}
+  defp validate_repos(repos) do
+    validate = fn repo ->
+      {res, field} =
+        cond do
+          !Map.has_key?(repo, "name") -> {:error, "name"}
+          !Map.has_key?(repo, "org") -> {:error, "org"}
+          !Map.has_key?(repo, "url") -> {:error, "url"}
+          !Map.has_key?(repo, "secrets") -> {:error, "secrets"}
+          true -> {:ok, ""}
+        end
+
+      if res != :ok do
+        IO.puts("cythe: /var/cythe/repos.json: field #{field} missing")
+        exit(1)
+      end
+    end
+
+    for repo <- repos, do: validate.(repo)
   end
 
   @spec validate_config(map()) :: map()
