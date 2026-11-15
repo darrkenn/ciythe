@@ -117,56 +117,20 @@ defmodule Cythe.Properties do
   defp validate_repos(repos) do
     validate = fn repo ->
       validate_field = fn field, repo ->
-        is_valid_string = fn string, key, field, is_field, is_key, is_val ->
+        is_valid_string = fn string ->
           try do
             if String.length(string) == 0 do
-              cond do
-                is_field ->
-                  IO.puts("cythe: /var/cythe/repos.json: field \"#{field}\" is empty")
-
-                is_key ->
-                  IO.puts("cythe: /var/cythe/repos.json: empty key")
-
-                is_val ->
-                  IO.puts("cythe: /var/cythe/repos.json: key \"#{key}\" val is empty")
-              end
-
+              IO.puts("cythe: /var/cythe/repos.json: field \"#{field}\" is empty")
               exit(1)
             end
           rescue
             _ ->
-              cond do
-                is_field ->
-                  IO.puts("cythe: /var/cythe/repos.json: field \"#{string}\" invalid data-type")
-
-                is_key ->
-                  IO.puts("cythe: /var/cythe/repos.json: key \"#{string}\" invalid data-type")
-
-                is_val ->
-                  IO.puts(
-                    "cythe: /var/cythe/repos.json: val \"#{string}\" for key \"#{key}\" invalid data-type"
-                  )
-              end
-
+              IO.puts("cythe: /var/cythe/repos.json: field \"#{string}\" invalid data-type")
               exit(1)
           end
         end
 
-        if field == "secrets" do
-          secrets = Map.get(repo, field)
-
-          if !is_map(secrets) do
-            IO.puts("cythe: /var/cythe/repos.json: field \"#{field}\" invalid data-type")
-            exit(1)
-          end
-
-          Enum.each(secrets, fn {k, v} ->
-            is_valid_string.(k, "", "", false, true, false)
-            is_valid_string.(v, k, "", false, false, true)
-          end)
-        else
-          is_valid_string.(Map.get(repo, field), "", field, true, false, false)
-        end
+        is_valid_string.(Map.get(repo, field))
       end
 
       {res, field} =
@@ -174,7 +138,6 @@ defmodule Cythe.Properties do
           !Map.has_key?(repo, "name") -> {:error, "name"}
           !Map.has_key?(repo, "org") -> {:error, "org"}
           !Map.has_key?(repo, "url") -> {:error, "url"}
-          !Map.has_key?(repo, "secrets") -> {:error, "secrets"}
           true -> {:ok, ""}
         end
 
@@ -183,7 +146,7 @@ defmodule Cythe.Properties do
         exit(1)
       end
 
-      for f <- ["name", "org", "url", "secrets"], do: validate_field.(f, repo)
+      for f <- ["name", "org", "url"], do: validate_field.(f, repo)
     end
 
     for repo <- repos, do: validate.(repo)
