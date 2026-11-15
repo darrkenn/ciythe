@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+
+import sys, re, os, pwd, json, hashlib, subprocess
+
+
+strings = (re.findall('.* (.*) refs/heads/(.*)', sys.stdin.read()))[0]
+commit = strings[0]
+branch = strings[1]
+repo = (re.findall('.*/(.*).git', os.getcwd()))[0]
+org = pwd.getpwuid(os.getuid())[0]
+
+secret_path = "/home/{}/secrets/{}".format(org,repo)
+
+if not os.path.exists(secret_path):
+	print("REPO SECRET DOESNT EXIST")
+	print("TERMINATING")
+	exit(1)
+
+secret = open(secret_path).read().strip()
+
+msg = {
+	"name": repo,
+	"org": org,
+	"branch": branch,
+	"commit": commit
+}
+
+json = json.dumps(msg)
+
+sha512 = hashlib.sha512()
+
+encoded_string = json.encode()+secret.encode()
+
+sha512.update(encoded_string)
+signature_header = 'X-Cythe-Signature: {}'.format(sha512.hexdigest())
+
+subprocess.run(['curl', '--header', signature_header, '-d', json, 'http://192.168.1.178:8091/api/hook'])

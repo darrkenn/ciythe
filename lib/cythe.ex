@@ -13,8 +13,6 @@ defmodule Cythe.System do
     ]
 
     opts = [strategy: :one_for_one, name: Cythe.Supervisor]
-    ret = Supervisor.start_link(children, opts)
-    IO.inspect(Cythe.Store.get_secret("darrkenn", "cythe"))
-    ret
+    Supervisor.start_link(children, opts)
   end
 end
