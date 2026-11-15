@@ -2,7 +2,6 @@
 
 import sys, re, os, pwd, json, hashlib, subprocess
 
-
 strings = (re.findall('.* (.*) refs/heads/(.*)', sys.stdin.read()))[0]
 commit = strings[0]
 branch = strings[1]
@@ -34,4 +33,4 @@ encoded_string = json.encode()+secret.encode()
 sha512.update(encoded_string)
 signature_header = 'X-Cythe-Signature: {}'.format(sha512.hexdigest())
 
-subprocess.run(['curl', '--header', signature_header, '-d', json, 'http://192.168.1.178:8091/api/hook'])
+subprocess.run(['curl', '--header', signature_header, '-d', json, 'INPUT_CYTHE_URL/api/hook'])
