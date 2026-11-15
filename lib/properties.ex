@@ -52,6 +52,67 @@ defmodule Cythe.Properties do
     end
   end
 
+  @spec load_secrets(list()) :: map()
+  def load_secrets(repos) do
+    paths = Path.wildcard("/var/cythe/secrets/*.json")
+
+    secrets =
+      List.foldl(paths, %{}, fn s, acc ->
+        key =
+          String.replace_prefix(s, "/var/cythe/secrets/", "")
+          |> String.replace_suffix(".json", "")
+
+        contents =
+          case File.read(s) do
+            {:ok, contents} ->
+              case Jason.decode(contents) do
+                {:ok, secrets} ->
+                  secrets
+
+                {:error, _} ->
+                  IO.puts("cythe: invalid json:\n#{contents}")
+                  exit(1)
+              end
+
+            {:error, _} ->
+              []
+          end
+
+        Map.put(
+          acc,
+          key,
+          contents
+        )
+      end)
+
+    validate_secrets(secrets, repos)
+    secrets
+  end
+
+  @spec validate_secrets(map(), list()) :: {}
+  defp validate_secrets(secrets, repos) do
+    validate = fn repo ->
+      org = Map.get(repo, "org")
+      name = Map.get(repo, "name")
+
+      org_secrets = Map.get(secrets, org)
+
+      if org_secrets == nil || org_secrets == %{} do
+        IO.puts("cythe: no secrets for org: #{org}")
+        exit(1)
+      end
+
+      secret = Map.get(org_secrets, name)
+
+      if secrets == nil || secret == "" do
+        IO.puts("cythe: invalid secret for: #{org}/#{name}")
+        exit(1)
+      end
+    end
+
+    for repo <- repos, do: validate.(repo)
+  end
+
   @spec validate_repos(list()) :: {}
   defp validate_repos(repos) do
     validate = fn repo ->

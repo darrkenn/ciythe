@@ -5,13 +5,16 @@ defmodule Cythe.System do
     IO.puts("Starting cythe")
     config = Cythe.Properties.load_config()
     repos = Cythe.Properties.load_repos()
+    secrets = Cythe.Properties.load_secrets(repos)
 
     children = [
       {Bandit, plug: Cythe.Web, scheme: :http, port: Map.get(config, "port")},
-      {Cythe.Store, repos}
+      {Cythe.Store, {repos, secrets}}
     ]
 
     opts = [strategy: :one_for_one, name: Cythe.Supervisor]
-    Supervisor.start_link(children, opts)
+    ret = Supervisor.start_link(children, opts)
+    IO.inspect(Cythe.Store.get_secret("darrkenn", "cythe"))
+    ret
   end
 end
