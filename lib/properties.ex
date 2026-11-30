@@ -1,10 +1,8 @@
 defmodule Cythe.Properties do
   @default_port 8091
-  @default_max_active_runners 4
   @default_log_level "error"
   @default_config %{
     "port" => @default_port,
-    "max_active_runners" => @default_max_active_runners,
     "log_level" => @default_log_level
   }
 
@@ -70,7 +68,7 @@ defmodule Cythe.Properties do
                   secrets
 
                 {:error, _} ->
-                  IO.puts("cythe: invalid json:\n#{contents}")
+                  IO.puts("cythe: invalid json[#{s}]:\n#{contents}")
                   exit(1)
               end
 
@@ -87,6 +85,87 @@ defmodule Cythe.Properties do
 
     validate_secrets(secrets, repos)
     secrets
+  end
+
+  @spec load_workers() :: list()
+  def load_workers() do
+    paths = Path.wildcard("/var/cythe/workers/*.json")
+
+    workers =
+      List.foldl(paths, [], fn p, acc ->
+        contents =
+          case File.read(p) do
+            {:ok, contents} ->
+              case Jason.decode(contents) do
+                {:ok, workers} ->
+                  workers
+
+                {:error, _} ->
+                  IO.puts("cythe: invalid json[#{p}]:\n#{contents}")
+                  exit(1)
+              end
+
+            {:error, _} ->
+              []
+          end
+
+        [contents | acc]
+      end)
+
+    validate_workers(workers)
+
+    workers
+  end
+
+  @spec validate_workers(list()) :: {}
+  defp validate_workers(workers) do
+    validate = fn worker ->
+      check = fn v -> v == nil || v == "" end
+
+      check_ip = fn ip ->
+        ip == nil ||
+          !is_list(ip) ||
+          length(ip) != 4 ||
+          List.foldl(ip, false, fn octet, acc ->
+            if acc do
+              true
+            else
+              if !is_number(octet) do
+                true
+              else
+                false
+              end
+            end
+          end)
+      end
+
+      ip = Map.get(worker, "ip")
+      name = Map.get(worker, "name")
+      port = Map.get(worker, "port")
+      secret = Map.get(worker, "secret")
+
+      if check.(name) do
+        IO.puts("cythe: invalid worker name}")
+        exit(1)
+      end
+
+      if check.(secret) do
+        IO.puts("cythe: invalid secret")
+        exit(1)
+      end
+
+      if port == nil || port == 0 do
+        IO.puts("cythe: invalid port")
+        exit(1)
+      end
+
+      if check_ip.(ip) do
+        IO.puts("cythe: invalid ip")
+        exit(1)
+      end
+    end
+
+    for worker <- workers, do: validate.(worker)
   end
 
   @spec validate_secrets(map(), list()) :: {}
@@ -171,7 +250,6 @@ defmodule Cythe.Properties do
     validate.(config, "port", @default_port, fn v ->
       v == nil || !is_number(v) || v < 0 || v > 65535
     end)
-    |> validate.("max_active_runners", @default_max_active_runners, fn v -> v <= 0 end)
     |> validate.("log_level", @default_log_level, fn v -> !Enum.member?(@log_levels, v) end)
   end
 end

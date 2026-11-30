@@ -1,8 +1,10 @@
 defmodule Cythe.Store do
   use GenServer
 
-  def start_link(repos), do: GenServer.start_link(__MODULE__, repos, name: __MODULE__)
-  def init({repos, secrets}), do: {:ok, {repos, secrets}}
+  def start_link({repos, secrets, workers}),
+    do: GenServer.start_link(__MODULE__, {repos, secrets, workers}, name: __MODULE__)
+
+  def init({repos, secrets, workers}), do: {:ok, {repos, secrets, workers}}
 
   def get_repo_list(), do: GenServer.call(__MODULE__, :get_repo_list)
   def get_orgs(), do: GenServer.call(__MODULE__, :get_orgs)
@@ -10,11 +12,14 @@ defmodule Cythe.Store do
 
   def get_secret(org, name), do: GenServer.call(__MODULE__, {:get_secret, {org, name}})
 
-  def handle_call(:get_repo_list, _, {repos, secrets}) do
-    {:reply, List.foldr(repos, [], fn r, acc -> [Map.get(r, "name") | acc] end), {repos, secrets}}
+  def get_workers(), do: GenServer.call(__MODULE__, :get_workers)
+
+  def handle_call(:get_repo_list, _, {repos, secrets, workers}) do
+    {:reply, List.foldr(repos, [], fn r, acc -> [Map.get(r, "name") | acc] end),
+     {repos, secrets, workers}}
   end
 
-  def handle_call(:get_orgs, _, {repos, secrets}) do
+  def handle_call(:get_orgs, _, {repos, secrets, workers}) do
     {:reply,
      List.foldr(repos, [], fn r, acc ->
        org = Map.get(r, "org")
@@ -24,14 +29,15 @@ defmodule Cythe.Store do
        else
          acc
        end
-     end), {repos, secrets}}
+     end), {repos, secrets, workers}}
   end
 
-  def handle_call({:get_repo, repo}, _, {repos, secrets}) do
-    {:reply, Enum.find(repos, nil, fn r -> Map.get(r, "name") == repo end), {repos, secrets}}
+  def handle_call({:get_repo, repo}, _, {repos, secrets, workers}) do
+    {:reply, Enum.find(repos, nil, fn r -> Map.get(r, "name") == repo end),
+     {repos, secrets, workers}}
   end
 
-  def handle_call({:get_secret, {org, name}}, _, {repos, secrets}) do
+  def handle_call({:get_secret, {org, name}}, _, {repos, secrets, workers}) do
     org_secrets = Map.get(secrets, org)
 
     secret =
@@ -41,6 +47,10 @@ defmodule Cythe.Store do
         Map.get(org_secrets, name)
       end
 
-    {:reply, secret, {repos, secrets}}
+    {:reply, secret, {repos, secrets, workers}}
+  end
+
+  def handle_call(:get_workers, _, {repos, secrets, workers}) do
+    {:reply, workers, {repos, secrets, workers}}
   end
 end

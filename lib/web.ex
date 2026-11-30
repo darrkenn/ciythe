@@ -41,9 +41,14 @@ defmodule Cythe.Web do
       end
     end
 
+    construct_addr = fn ip, port ->
+      "http://#{Enum.at(ip, 0)}.#{Enum.at(ip, 1)}.#{Enum.at(ip, 2)}.#{Enum.at(ip, 3)}:#{port}"
+    end
+
     signature_header = Plug.Conn.get_req_header(conn, "x-cythe-signature")
 
     if signature_header == [] do
+      :logger.warning("cythe: client didn't send signature")
       send_resp(conn, 400, "signature-not-present")
     else
       remote_signature = List.first(signature_header)
@@ -55,6 +60,7 @@ defmodule Cythe.Web do
         end
 
       if body == nil do
+        :logger.warning("cythe: client sent an empty body")
         send_resp(conn, 400, "no-body")
       else
         json =
@@ -64,10 +70,12 @@ defmodule Cythe.Web do
           end
 
         if validate_json.(json) do
+          :logger.warning("cythe: bad json from client")
           send_resp(conn, 400, "bad-json")
         else
           org = Map.get(json, "org")
           name = Map.get(json, "name")
+          branch = Map.get(json, "branch")
 
           secret = Cythe.Store.get_secret(org, name)
 
@@ -75,9 +83,63 @@ defmodule Cythe.Web do
             String.downcase(:binary.encode_hex(:crypto.hash(:sha512, "#{body}#{secret}")))
 
           if signature != remote_signature do
+            :logger.warning("cythe: invalid signature from client")
             send_resp(conn, 400, "invalid-signature")
           else
-            send_resp(conn, 200, "")
+            worker =
+              Enum.find(Cythe.Store.get_workers(), fn w ->
+                ip = Map.get(w, "ip")
+                port = Map.get(w, "port")
+
+                addr = construct_addr.(ip, port)
+
+                case HTTPoison.get("#{addr}/api/repos") do
+                  {:ok, %HTTPoison.Response{status_code: 200, body: body}} ->
+                    case Jason.decode(body) do
+                      {:ok, array} ->
+                        Enum.member?(array, name)
+
+                      {:error, _} ->
+                        false
+                    end
+
+                  {_, _} ->
+                    :logger.warning("cythe: repo request to worker[#{addr}] failed")
+                    false
+                end
+              end)
+
+            if worker == nil do
+              :logger.warning("cythe: there are no workers for repo[#{org}/#{name}] ")
+              send_resp(conn, 200, "")
+            else
+              req_json = "{\"name\": #{name},\"branch\": #{branch}}"
+
+              request_signature =
+                String.downcase(
+                  :binary.encode_hex(
+                    :crypto.hash(:sha512, "#{req_json}#{Map.get(worker, "secret")}")
+                  )
+                )
+
+              addr = construct_addr.(Map.get(worker, "ip"), Map.get(worker, "port"))
+
+              case HTTPoison.post(
+                     "#{addr}/api/start",
+                     req_json,
+                     [
+                       {"X-Cythe-Signature", request_signature}
+                     ]
+                   ) do
+                {:ok, %HTTPoison.Response{status_code: 200}} ->
+                  :logger.info("cythe: sent post request to worker[#{addr}]")
+                  send_resp(conn, 200, "")
+
+                {_, _} ->
+                  :logger.error("cythe: start request to worker[#{addr}] failed")
+                  send_resp(conn, 500, "")
+              end
+            end
           end
         end
       end
