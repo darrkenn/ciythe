@@ -93,27 +93,52 @@ defmodule Cythe.Web do
 
                 addr = construct_addr.(ip, port)
 
-                case HTTPoison.get("#{addr}/api/repos") do
+                case HTTPoison.get("#{addr}/api/pipelines") do
                   {:ok, %HTTPoison.Response{status_code: 200, body: body}} ->
                     case Jason.decode(body) do
                       {:ok, array} ->
-                        Enum.member?(array, name)
+                        pipeline =
+                          Enum.find(array, fn p ->
+                            p_name = Map.get(p, "name")
+                            p_repo_name = Map.get(p, "repo_name")
+                            p_org = Map.get(p, "org")
+                            p_branch = Map.get(p, "branch")
+
+                            if p_repo_name == name || p_org == org || p_branch == branch do
+                              :logger.info(
+                                "cythe: found pipeline[#{p_name}] for [#{org}/#{name}:#{branch}] on #{addr}"
+                              )
+
+                              true
+                            end
+                          end)
+
+                        if pipeline != nil do
+                          true
+                        else
+                          false
+                        end
+
+                      # Enum.member?(array, name)
 
                       {:error, _} ->
                         false
                     end
 
                   {_, _} ->
-                    :logger.warning("cythe: repo request to worker[#{addr}] failed")
+                    :logger.warning("cythe: pipeline request to #{addr} failed")
                     false
                 end
               end)
 
             if worker == nil do
-              :logger.warning("cythe: there are no workers for repo[#{org}/#{name}] ")
+              :logger.warning(
+                "cythe: there are no workers/pipelines for [#{org}/#{name}:#{branch}] "
+              )
+
               send_resp(conn, 200, "")
             else
-              req_json = "{\"name\": #{name},\"branch\": #{branch}}"
+              req_json = "{\"name\": \"#{name}\",\"org\": \"#{org}\", \"branch\": \"#{branch}\"}"
 
               request_signature =
                 String.downcase(

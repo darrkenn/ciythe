@@ -10,14 +10,14 @@ defmodule Cythe.Properties do
 
   @spec load_config() :: {atom(), String.t()}
   def load_config() do
-    case File.read("/var/cythe/config.json") do
+    case File.read("/var/cythe/controller/config.json") do
       {:ok, contents} ->
         case Jason.decode(contents) do
           {:ok, config} ->
             validate_config(config)
 
           {:error, _} ->
-            IO.puts("cythe: invalid json:\n#{contents}")
+            :logger.error("cythe: invalid json:\n#{contents}")
             @default_config
         end
 
@@ -28,10 +28,10 @@ defmodule Cythe.Properties do
 
   @spec load_repos() :: list()
   def load_repos() do
-    case File.read("/var/cythe/repos.json") do
+    case File.read("/var/cythe/controller/repos.json") do
       {:ok, contents} ->
         if String.length(contents) == 0 do
-          IO.puts("cythe: /var/cythe/repos.json is empty")
+          :logger.error("cythe: /var/cythe/controller/repos.json is empty")
           exit(1)
         else
           case Jason.decode(contents) do
@@ -40,24 +40,27 @@ defmodule Cythe.Properties do
               repos
 
             {:error, _} ->
-              IO.puts("cythe: invalid json:\n#{contents}")
+              :logger.error("cythe: invalid json:\n#{contents}")
               exit(1)
           end
         end
 
       {:error, _} ->
+        :logger.error("cythe: /var/cythe/controller/repos.json doesn't exist")
+        exit(1)
+
         []
     end
   end
 
   @spec load_secrets(list()) :: map()
   def load_secrets(repos) do
-    paths = Path.wildcard("/var/cythe/secrets/*.json")
+    paths = Path.wildcard("/var/cythe/controller/secrets/*.json")
 
     secrets =
       List.foldl(paths, %{}, fn s, acc ->
         key =
-          String.replace_prefix(s, "/var/cythe/secrets/", "")
+          String.replace_prefix(s, "/var/cythe/controller/secrets/", "")
           |> String.replace_suffix(".json", "")
 
         contents =
@@ -68,7 +71,7 @@ defmodule Cythe.Properties do
                   secrets
 
                 {:error, _} ->
-                  IO.puts("cythe: invalid json[#{s}]:\n#{contents}")
+                  :logger.error("cythe: invalid json[#{s}]:\n#{contents}")
                   exit(1)
               end
 
@@ -83,13 +86,18 @@ defmodule Cythe.Properties do
         )
       end)
 
+    if secrets == %{} do
+      :logger.error("cythe: there are no secrets")
+      exit(1)
+    end
+
     validate_secrets(secrets, repos)
     secrets
   end
 
   @spec load_workers() :: list()
   def load_workers() do
-    paths = Path.wildcard("/var/cythe/workers/*.json")
+    paths = Path.wildcard("/var/cythe/controller/workers/*.json")
 
     workers =
       List.foldl(paths, [], fn p, acc ->
@@ -101,7 +109,7 @@ defmodule Cythe.Properties do
                   workers
 
                 {:error, _} ->
-                  IO.puts("cythe: invalid json[#{p}]:\n#{contents}")
+                  :logger.error("cythe: invalid json[#{p}]:\n#{contents}")
                   exit(1)
               end
 
@@ -145,22 +153,22 @@ defmodule Cythe.Properties do
       secret = Map.get(worker, "secret")
 
       if check.(name) do
-        IO.puts("cythe: invalid worker name}")
+        :logger.error("cythe: invalid worker name}")
         exit(1)
       end
 
       if check.(secret) do
-        IO.puts("cythe: invalid secret")
+        :logger.error("cythe: invalid secret")
         exit(1)
       end
 
       if port == nil || port == 0 do
-        IO.puts("cythe: invalid port")
+        :logger.error("cythe: invalid port")
         exit(1)
       end
 
       if check_ip.(ip) do
-        IO.puts("cythe: invalid ip")
+        :logger.error("cythe: invalid ip")
         exit(1)
       end
     end
@@ -177,14 +185,14 @@ defmodule Cythe.Properties do
       org_secrets = Map.get(secrets, org)
 
       if org_secrets == nil || org_secrets == %{} do
-        IO.puts("cythe: no secrets for org: #{org}")
+        :logger.error("cythe: no secrets for org: #{org}")
         exit(1)
       end
 
       secret = Map.get(org_secrets, name)
 
       if secrets == nil || secret == "" do
-        IO.puts("cythe: invalid secret for: #{org}/#{name}")
+        :logger.error("cythe: invalid secret for: #{org}/#{name}")
         exit(1)
       end
     end
@@ -199,12 +207,18 @@ defmodule Cythe.Properties do
         is_valid_string = fn string ->
           try do
             if String.length(string) == 0 do
-              IO.puts("cythe: /var/cythe/repos.json: field \"#{field}\" is empty")
+              :logger.error(
+                "cythe: /var/cythe/controller/repos.json: field \"#{field}\" is empty"
+              )
+
               exit(1)
             end
           rescue
             _ ->
-              IO.puts("cythe: /var/cythe/repos.json: field \"#{string}\" invalid data-type")
+              :logger.error(
+                "cythe: /var/cythe/controller/repos.json: field \"#{string}\" invalid data-type"
+              )
+
               exit(1)
           end
         end
@@ -221,7 +235,7 @@ defmodule Cythe.Properties do
         end
 
       if res != :ok do
-        IO.puts("cythe: /var/cythe/repos.json: field \"#{field}\" missing")
+        :logger.error("cythe: /var/cythe/controller/repos.json: field \"#{field}\" missing")
         exit(1)
       end
 
