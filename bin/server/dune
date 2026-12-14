@@ -1,0 +1,4 @@
+(library
+ (name server)
+ (libraries cohttp-lwt-unix state log)
+ (modules server))
