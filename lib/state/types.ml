@@ -6,7 +6,6 @@ type config = {
 type repo = {
   name : string;
   org: string;
-  url : string;
   secret : string;
 }
 
