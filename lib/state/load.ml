@@ -34,9 +34,9 @@ let parse_repos : Types.repo list =
   let handle_repo (path : string) : Types.repo =
     let map = to_map path in
     let name   = get_val map "name"   path |> len_validate "name"   path in
-    let org    = get_val map "org"    path |> len_validate "org"    path in
+    let username    = get_val map "username"    path |> len_validate "username"    path in
     let secret = get_val map "secret" path |> len_validate "secret" path in
-    {name = name; org = org; secret = secret}
+    {name = name; username = username; secret = secret}
   in
 
   let folder = "/var/cythe/controller/repos" in
