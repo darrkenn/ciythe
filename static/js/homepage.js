@@ -1,2 +1,0 @@
-fetch("/api/orgs",{}).then(function(resp){return resp.json()}).then(function(json){var list = document.getElementById("orgs");json.forEach(function(org){list.insertAdjacentHTML("beforeend",`<li>${org}</li>`)})})
-fetch("/api/repolist",{}).then(function(resp){return resp.json()}).then(function(json){var list = document.getElementById("repos");json.forEach(function(repo){list.insertAdjacentHTML("beforeend",`<li>${repo}</li>`)})})

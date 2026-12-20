@@ -96,4 +96,5 @@ let server (config : State.Types.config) (repos : State.Types.repo list) (worker
     | ("POST", "/api/hook") -> hook false repos workers headers webhook
     | _ -> Server.respond_not_found ()
   in
+  Log.info true "started";
   Server.create ~mode:(`TCP (`Port config.port)) (Server.make ~callback ())
